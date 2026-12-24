@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState } from "react";
-import { Calculator, Timer, QrCode, Percent, ArrowLeftRight, Copy } from "lucide-react";
-import { PageHeader, Panel, SoonBadge } from "@/components/os/ui";
+import { useEffect, useRef, useState } from "react";
+import { Calculator, Timer, QrCode, ArrowLeftRight, Copy, Palette, Play, Pause, RotateCcw } from "lucide-react";
+import { LandscapeBanner, PageHeader, Panel, SoonBadge } from "@/components/os/ui";
 import { cn } from "@/lib/utils";
 import { calculate, caseFns, convert, textStats, units, type Category } from "@/lib/tools";
 
@@ -108,25 +108,113 @@ function TextTool() {
   );
 }
 
-const soon = [
-  { icon: Percent, name: "Percentage", desc: "Discounts, tips and changes" },
-  { icon: QrCode, name: "QR Generator", desc: "Turn text or links into QR codes" },
-  { icon: Timer, name: "Timer", desc: "Countdown and stopwatch" },
-];
+function CountdownTimer() {
+  const [minutes, setMinutes] = useState("5");
+  const [remaining, setRemaining] = useState(300);
+  const [running, setRunning] = useState(false);
+  const endAt = useRef(0);
+
+  useEffect(() => {
+    if (!running) return;
+    const intervalId = window.setInterval(() => {
+      const next = Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000));
+      setRemaining(next);
+      if (next === 0) setRunning(false);
+    }, 200);
+    return () => window.clearInterval(intervalId);
+  }, [running]);
+
+  const updateMinutes = (value: string) => {
+    setMinutes(value);
+    if (!running) {
+      const parsed = Number(value);
+      if (Number.isFinite(parsed) && parsed > 0 && parsed <= 120) setRemaining(Math.round(parsed * 60));
+    }
+  };
+  const start = () => {
+    if (!running) {
+      const parsed = Number(minutes);
+      if (!Number.isFinite(parsed) || parsed <= 0 || parsed > 120) return;
+      const seconds = Math.max(1, remaining || Math.round(parsed * 60));
+      setRemaining(seconds);
+      endAt.current = Date.now() + seconds * 1000;
+      setRunning(true);
+    }
+  };
+  const pause = () => {
+    setRemaining(Math.max(0, Math.ceil((endAt.current - Date.now()) / 1000)));
+    setRunning(false);
+  };
+  const reset = () => {
+    setRunning(false);
+    const parsed = Number(minutes);
+    if (Number.isFinite(parsed) && parsed > 0 && parsed <= 120) setRemaining(Math.round(parsed * 60));
+  };
+  const formatted = `${String(Math.floor(remaining / 60)).padStart(2, "0")}:${String(remaining % 60).padStart(2, "0")}`;
+
+  return (
+    <Panel title="Countdown timer">
+      <label className="text-xs text-muted-foreground">Duration in minutes
+        <input aria-label="Timer duration in minutes" type="number" min="1" max="120" step="1" inputMode="numeric" disabled={running} value={minutes} onChange={(e) => updateMinutes(e.target.value)} className={cn(field, "mt-1 disabled:opacity-60")} />
+      </label>
+      <p data-testid="timer-display" aria-live="polite" className="my-5 text-center font-display text-5xl font-semibold tabular-nums text-primary">{formatted}</p>
+      {!running && (Number(minutes) <= 0 || Number(minutes) > 120) && <p role="alert" className="mb-3 text-center text-xs text-destructive">Choose a duration from 1 to 120 minutes.</p>}
+      <div className="grid grid-cols-2 gap-2">
+        <button type="button" onClick={running ? pause : start} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">{running ? <Pause className="size-4" /> : <Play className="size-4" />}{running ? "Pause" : "Start"}</button>
+        <button type="button" onClick={reset} className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border bg-card px-4 py-2 text-sm font-semibold hover:bg-secondary"><RotateCcw className="size-4" />Reset</button>
+      </div>
+      <p className="mt-3 text-center text-xs text-muted-foreground">{running ? "Timer running" : remaining === 0 ? "Time is up" : "Ready when you are"}</p>
+    </Panel>
+  );
+}
+
+function ColorPickerTool() {
+  const [color, setColor] = useState("#3568F5");
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(color.toUpperCase());
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  const red = Number.parseInt(color.slice(1, 3), 16);
+  const green = Number.parseInt(color.slice(3, 5), 16);
+  const blue = Number.parseInt(color.slice(5, 7), 16);
+
+  return (
+    <Panel title="Color picker">
+      <label className="flex cursor-pointer flex-col items-center rounded-xl border bg-secondary p-4">
+        <input aria-label="Choose a color" type="color" value={color} onChange={(e) => { setColor(e.target.value); setCopied(false); }} className="h-24 w-full cursor-pointer rounded-lg border-0 bg-transparent" />
+        <span className="mt-2 text-xs text-muted-foreground">Tap the color to choose</span>
+      </label>
+      <div className="mt-3 flex items-center justify-between gap-3 rounded-xl bg-secondary px-4 py-3">
+        <div className="min-w-0"><p data-testid="picked-color" className="font-display text-lg font-semibold uppercase">{color}</p><p className="text-xs text-muted-foreground">RGB {red}, {green}, {blue}</p></div>
+        <button type="button" onClick={copy} className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-lg border bg-card px-3 text-xs font-semibold hover:bg-accent"><Copy className="size-3.5" />{copied ? "Copied" : "Copy HEX"}</button>
+      </div>
+    </Panel>
+  );
+}
+
+const unavailable = [{ icon: QrCode, name: "QR Scanner", desc: "Camera scanning is not available in this app yet" }];
 
 function Toolbox() {
   return (
     <div>
-      <PageHeader eyebrow="Toolbox" title="Everyday tools" description="Small, focused utilities that work right in your browser." />
+      <PageHeader eyebrow="Toolbox" title="Useful tools for everyday life" description="Small, focused utilities that work right in your browser." />
+      <LandscapeBanner title="Small tools. Big help." description="Work smarter, one little task at a time." />
       <div className="grid gap-5 md:grid-cols-2">
         <CalculatorTool />
         <ConverterTool />
         <TextTool />
+        <CountdownTimer />
+        <ColorPickerTool />
       </div>
       <section className="fade-up mt-8">
         <h2 className="mb-3 px-1 text-xs font-semibold uppercase tracking-wider text-muted-foreground">More tools later</h2>
         <div className="grid gap-3 sm:grid-cols-3">
-          {soon.map(({ icon: Icon, name, desc }) => (
+          {unavailable.map(({ icon: Icon, name, desc }) => (
             <div key={name} aria-disabled className="flex items-center gap-4 rounded-2xl border bg-card p-4">
               <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-secondary text-muted-foreground"><Icon className="size-5" /></span>
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{name}</p><p className="truncate text-xs text-muted-foreground">{desc}</p></div>

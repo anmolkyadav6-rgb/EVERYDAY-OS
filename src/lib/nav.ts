@@ -4,8 +4,8 @@ export type NavItem = { to: "/" | "/assistant" | "/planner" | "/notes" | "/toolb
 
 export const mainNav: NavItem[] = [
   { to: "/", label: "Home", icon: Home, description: "Your daily overview" },
-  { to: "/assistant", label: "Assistant", icon: Sparkles, description: "Chat with your assistant" },
   { to: "/planner", label: "Planner", icon: CalendarCheck, description: "Tasks and schedule" },
+  { to: "/assistant", label: "Assistant", icon: Sparkles, description: "Chat with your assistant" },
   { to: "/notes", label: "Notes", icon: NotebookPen, description: "Capture ideas" },
   { to: "/toolbox", label: "Toolbox", icon: Wrench, description: "Everyday utilities" },
 ];
